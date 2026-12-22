@@ -1,0 +1,19 @@
+# React
+frontend/node_modules/
+frontend/dist/
+frontend/.env
+frontend/.env.local
+
+# .NET
+backend/bin/
+backend/obj/
+
+# Visual Studio
+.vs/
+*.user
+*.suo
+
+# Environment and secrets
+.env
+.env.*
+!.env.example
