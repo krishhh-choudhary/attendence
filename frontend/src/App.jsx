@@ -1,4 +1,11 @@
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
+import {
+  createEmployee,
+  deleteEmployee,
+  getEmployees,
+  toDateInputValue,
+  updateEmployee,
+} from "./api/employeeApi";
 import "./App.css";
 
 const DEMO_ACCOUNTS = {
@@ -12,71 +19,26 @@ const DEMO_ACCOUNTS = {
   },
 };
 
-const INITIAL_EMPLOYEES = [
-  { id: "EMP-001", name: "Aarav Sharma", email: "aarav.sharma@attendly.com", phone: "+1 (555) 010-0101", department: "Engineering", designation: "Frontend Developer", joiningDate: "2023-04-10", status: "Active" },
-  { id: "EMP-002", name: "Sophie Chen", email: "sophie.chen@attendly.com", phone: "+1 (555) 010-0102", department: "Marketing", designation: "Marketing Manager", joiningDate: "2022-08-15", status: "Active" },
-  { id: "EMP-003", name: "Marcus Johnson", email: "marcus.johnson@attendly.com", phone: "+1 (555) 010-0103", department: "Human Resources", designation: "HR Specialist", joiningDate: "2024-01-22", status: "Active" },
-  { id: "EMP-004", name: "Priya Patel", email: "priya.patel@attendly.com", phone: "+1 (555) 010-0104", department: "Finance", designation: "Financial Analyst", joiningDate: "2021-11-03", status: "On Leave" },
-  { id: "EMP-005", name: "Daniel Kim", email: "daniel.kim@attendly.com", phone: "+1 (555) 010-0105", department: "Engineering", designation: "Backend Developer", joiningDate: "2023-06-12", status: "Inactive" },
-  { id: "EMP-006", name: "Emma Wilson", email: "emma.wilson@attendly.com", phone: "+1 (555) 010-0106", department: "Operations", designation: "Operations Coordinator", joiningDate: "2024-03-18", status: "Active" },
-];
-
-const EMPLOYEE_STORAGE_KEY = "attendly-demo-employees";
+function getTodayDateString() {
+  return toDateInputValue(new Date());
+}
 
 const EMPTY_EMPLOYEE = {
-  id: "",
   name: "",
   email: "",
-  phone: "",
   department: "",
   designation: "",
   joiningDate: "",
   status: "Active",
 };
 
-function loadEmployeesFromStorage() {
-  try {
-    const storedEmployees = window.localStorage.getItem(EMPLOYEE_STORAGE_KEY);
-    if (!storedEmployees) {
-      return { employees: INITIAL_EMPLOYEES, storageReady: true, storageError: "" };
-    }
-
-    const parsedEmployees = JSON.parse(storedEmployees);
-    if (
-      !Array.isArray(parsedEmployees) ||
-      parsedEmployees.some(
-        (employee) =>
-          !employee ||
-          typeof employee.id !== "string" ||
-          typeof employee.name !== "string" ||
-          typeof employee.email !== "string",
-      )
-    ) {
-      throw new Error("Stored employee records have an invalid format.");
-    }
-
-    return {
-      employees: parsedEmployees.map((employee) => ({
-        ...employee,
-        phone: employee.phone ?? "",
-        joiningDate: employee.joiningDate ?? "",
-      })),
-      storageReady: true,
-      storageError: "",
-    };
-  } catch (error) {
-    console.error("Unable to load employee records from local storage.", error);
-    return {
-      employees: INITIAL_EMPLOYEES,
-      storageReady: false,
-      storageError: "Employee records could not be loaded from this browser. Changes will not be saved.",
-    };
-  }
-}
-
-function EmployeesPage() {
-  const [employeeStore, setEmployeeStore] = useState(loadEmployeesFromStorage);
-  const { employees, storageError } = employeeStore;
+function EmployeesPage({
+  employees,
+  isLoading,
+  loadError,
+  onReload,
+  onEmployeesChange,
+}) {
   const [search, setSearch] = useState("");
   const [departmentFilter, setDepartmentFilter] = useState("All Departments");
   const [statusFilter, setStatusFilter] = useState("All Statuses");
@@ -86,35 +48,22 @@ function EmployeesPage() {
   const [pendingDeleteEmployee, setPendingDeleteEmployee] = useState(null);
   const [form, setForm] = useState(EMPTY_EMPLOYEE);
   const [formErrors, setFormErrors] = useState({});
+  const [submitError, setSubmitError] = useState("");
+  const [deleteError, setDeleteError] = useState("");
+  const [isSaving, setIsSaving] = useState(false);
+  const [isDeleting, setIsDeleting] = useState(false);
   const [notice, setNotice] = useState("");
 
-  const updateEmployees = (update) => {
-    const nextEmployees =
-      typeof update === "function" ? update(employees) : update;
-    setEmployeeStore((current) => ({ ...current, employees: nextEmployees }));
-    try {
-      window.localStorage.setItem(EMPLOYEE_STORAGE_KEY, JSON.stringify(nextEmployees));
-      setEmployeeStore((current) => ({
-        ...current,
-        storageReady: true,
-        storageError: "",
-      }));
-    } catch (error) {
-      console.error("Unable to save employee records to local storage.", error);
-      setEmployeeStore((current) => ({
-        ...current,
-        storageReady: false,
-        storageError: "Employee changes could not be saved to this browser.",
-      }));
-    }
-  };
-
-  const departments = [...new Set(employees.map((employee) => employee.department))];
+  const departments = [...new Set(employees.map((employee) => employee.department).filter(Boolean))];
 
   const filteredEmployees = employees.filter((employee) => {
+    const query = search.trim().toLowerCase();
     const matchesSearch =
-      employee.name.toLowerCase().includes(search.trim().toLowerCase()) ||
-      employee.id.toLowerCase().includes(search.trim().toLowerCase());
+      !query ||
+      employee.name.toLowerCase().includes(query) ||
+      employee.email.toLowerCase().includes(query) ||
+      employee.id.toLowerCase().includes(query) ||
+      String(employee.employeeId).includes(query);
     const matchesDepartment =
       departmentFilter === "All Departments" || employee.department === departmentFilter;
     const matchesStatus =
@@ -125,58 +74,47 @@ function EmployeesPage() {
   const openEditEmployee = (employee) => {
     setEditingEmployee(employee);
     setForm({
-      id: employee.id,
       name: employee.name,
       email: employee.email,
-      phone: employee.phone ?? "",
       department: employee.department,
       designation: employee.designation,
-      joiningDate: employee.joiningDate ?? "",
+      joiningDate: employee.joiningDate ?? getTodayDateString(),
       status: employee.status,
     });
     setFormErrors({});
+    setSubmitError("");
     setNotice("");
     setIsModalOpen(true);
   };
 
   const closeModal = () => {
+    if (isSaving) return;
     setIsModalOpen(false);
     setEditingEmployee(null);
     setFormErrors({});
+    setSubmitError("");
   };
 
   const validateEmployee = () => {
     const errors = {};
-    if (!form.id.trim()) {
-      errors.id = "Employee ID is required.";
-    } else if (
-      employees.some(
-        (employee) =>
-          employee.id.toLowerCase() === form.id.trim().toLowerCase() &&
-          employee.id !== editingEmployee?.id,
-      )
-    ) {
-      errors.id = "This employee ID is already in use.";
-    }
     if (!form.name.trim()) errors.name = "Employee name is required.";
+    const trimmedEmail = form.email.trim().toLowerCase();
+    const isUnchangedEmail =
+      editingEmployee &&
+      editingEmployee.email.trim().toLowerCase() === trimmedEmail;
     if (!form.email.trim()) {
       errors.email = "Email address is required.";
     } else if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(form.email)) {
       errors.email = "Enter a valid email address.";
     } else if (
+      !isUnchangedEmail &&
       employees.some(
         (employee) =>
-          employee.email.toLowerCase() === form.email.trim().toLowerCase() &&
-          employee.id !== editingEmployee?.id,
+          employee.email.toLowerCase() === trimmedEmail &&
+          employee.employeeId !== editingEmployee?.employeeId,
       )
     ) {
       errors.email = "This email address is already in use.";
-    }
-    const phoneDigits = form.phone.replace(/\D/g, "");
-    if (!form.phone.trim()) {
-      errors.phone = "Phone number is required.";
-    } else if (phoneDigits.length < 7 || phoneDigits.length > 15) {
-      errors.phone = "Enter a valid phone number.";
     }
     if (!form.department.trim()) errors.department = "Department is required.";
     if (!form.designation.trim()) errors.designation = "Designation is required.";
@@ -184,62 +122,66 @@ function EmployeesPage() {
     return errors;
   };
 
-  const handleEmployeeSubmit = (event) => {
+  const handleEmployeeSubmit = async (event) => {
     event.preventDefault();
     const errors = validateEmployee();
     setFormErrors(errors);
+    setSubmitError("");
     if (Object.keys(errors).length > 0) return;
 
-    if (editingEmployee) {
-      updateEmployees((current) =>
-        current.map((employee) =>
-          employee.id === editingEmployee.id
-            ? {
-                ...employee,
-                ...form,
-                id: form.id.trim(),
-                name: form.name.trim(),
-                email: form.email.trim(),
-                phone: form.phone.trim(),
-                department: form.department.trim(),
-                designation: form.designation.trim(),
-              }
-            : employee,
-        ),
-      );
-      setNotice(`${form.name.trim()} was updated successfully.`);
-    } else {
-      updateEmployees((current) => [
-        ...current,
-        {
-          ...form,
-          id: form.id.trim(),
-          name: form.name.trim(),
-          email: form.email.trim(),
-          phone: form.phone.trim(),
-          department: form.department.trim(),
-          designation: form.designation.trim(),
-        },
-      ]);
-      setNotice(`${form.name.trim()} was added successfully.`);
+    setIsSaving(true);
+    try {
+      if (editingEmployee) {
+        const updated = await updateEmployee(editingEmployee.employeeId, form);
+        onEmployeesChange((current) =>
+          current.map((employee) =>
+            employee.employeeId === updated.employeeId ? updated : employee,
+          ),
+        );
+        setNotice(`${updated.name} was updated successfully.`);
+      } else {
+        const created = await createEmployee(form);
+        onEmployeesChange((current) => [...current, created]);
+        setNotice(`${created.name} was added successfully (${created.id}).`);
+      }
+      setIsModalOpen(false);
+      setEditingEmployee(null);
+      setFormErrors({});
+    } catch (error) {
+      setSubmitError(error.message || "Unable to save employee. Please try again.");
+    } finally {
+      setIsSaving(false);
     }
-    closeModal();
   };
 
   const handleDelete = (employee) => {
+    setDeleteError("");
     setPendingDeleteEmployee(employee);
   };
 
-  const confirmDelete = () => {
+  const confirmDelete = async () => {
     if (!pendingDeleteEmployee) return;
-    updateEmployees((current) =>
-      current.filter((item) => item.id !== pendingDeleteEmployee.id),
-    );
-    setNotice(`${pendingDeleteEmployee.name} was deleted.`);
-    setPendingDeleteEmployee(null);
+    setIsDeleting(true);
+    setDeleteError("");
+    try {
+      await deleteEmployee(pendingDeleteEmployee.employeeId);
+      onEmployeesChange((current) =>
+        current.filter((item) => item.employeeId !== pendingDeleteEmployee.employeeId),
+      );
+      setNotice(`${pendingDeleteEmployee.name} was deleted.`);
+      setPendingDeleteEmployee(null);
+    } catch (error) {
+      setDeleteError(error.message || "Unable to delete employee. Please try again.");
+    } finally {
+      setIsDeleting(false);
+    }
   };
 
-  const closeDeleteDialog = () => setPendingDeleteEmployee(null);
+  const closeDeleteDialog = () => {
+    if (isDeleting) return;
+    setDeleteError("");
+    setPendingDeleteEmployee(null);
+  };
 
   const openEmployeeDetails = (employee) => {
     setViewingEmployee(employee);
@@ -255,23 +197,12 @@ function EmployeesPage() {
   };
 
   const countLabel = employees.length === 1 ? "employee" : "employees";
-  const generateEmployeeId = () => {
-    let nextNumber = employees.reduce((maxNumber, employee) => {
-      const match = employee.id.match(/^EMP-(\d+)$/i);
-      return match ? Math.max(maxNumber, Number(match[1])) : maxNumber;
-    }, 0) + 1;
-    let nextId = `EMP-${String(nextNumber).padStart(3, "0")}`;
-    while (employees.some((employee) => employee.id.toLowerCase() === nextId.toLowerCase())) {
-      nextNumber += 1;
-      nextId = `EMP-${String(nextNumber).padStart(3, "0")}`;
-    }
-    return nextId;
-  };
 
   const openAddEmployee = () => {
     setEditingEmployee(null);
-    setForm({ ...EMPTY_EMPLOYEE, id: generateEmployeeId() });
+    setForm({ ...EMPTY_EMPLOYEE, joiningDate: getTodayDateString() });
     setFormErrors({});
+    setSubmitError("");
     setNotice("");
     setIsModalOpen(true);
   };
@@ -280,6 +211,9 @@ function EmployeesPage() {
     setForm((current) => ({ ...current, [field]: value }));
     if (formErrors[field]) {
       setFormErrors((current) => ({ ...current, [field]: "" }));
+    }
+    if (submitError) {
+      setSubmitError("");
     }
   };
 
@@ -291,13 +225,26 @@ function EmployeesPage() {
           <h1>Employees</h1>
           <p className="employee-subtitle">
             Manage employee profiles, departments, and account status.
-            <span className="employee-total">{employees.length} {countLabel}</span>
+            <span className="employee-total">
+              {isLoading ? "Loading..." : `${employees.length} ${countLabel}`}
+            </span>
           </p>
         </div>
-        <button type="button" className="add-employee-button" onClick={openAddEmployee}>
-          <svg viewBox="0 0 20 20" aria-hidden="true"><path d="M10 4v12M4 10h12" /></svg>
-          Add Employee
-        </button>
+        <div className="employee-header-actions">
+          <button
+            type="button"
+            className="refresh-employee-button"
+            onClick={onReload}
+            disabled={isLoading}
+            aria-label="Refresh employees from server"
+          >
+            Refresh
+          </button>
+          <button type="button" className="add-employee-button" onClick={openAddEmployee}>
+            <svg viewBox="0 0 20 20" aria-hidden="true"><path d="M10 4v12M4 10h12" /></svg>
+            Add Employee
+          </button>
+        </div>
       </div>
 
       {notice && (
@@ -306,9 +253,10 @@ function EmployeesPage() {
           <button type="button" aria-label="Dismiss notification" onClick={() => setNotice("")}>×</button>
         </div>
       )}
-      {storageError && (
-        <div className="employee-storage-warning" role="alert">
-          {storageError}
+      {loadError && (
+        <div className="employee-error-banner" role="alert">
+          <span>{loadError}</span>
+          <button type="button" onClick={onReload} disabled={isLoading}>Retry</button>
         </div>
       )}
 
@@ -322,8 +270,8 @@ function EmployeesPage() {
             type="search"
             value={search}
             onChange={(event) => setSearch(event.target.value)}
-            placeholder="Search by name or employee ID"
-            aria-label="Search employees by name or employee ID"
+            placeholder="Search by name, email, or employee ID"
+            aria-label="Search employees by name, email, or employee ID"
           />
         </div>
         <div className="employee-filters">
@@ -334,7 +282,6 @@ function EmployeesPage() {
           <select value={statusFilter} onChange={(event) => setStatusFilter(event.target.value)} aria-label="Filter by status">
             <option>All Statuses</option>
             <option>Active</option>
-            <option>On Leave</option>
             <option>Inactive</option>
           </select>
         </div>
@@ -342,7 +289,11 @@ function EmployeesPage() {
 
       <div className="employee-table-card">
         <div className="employee-table-meta">
-          <span>Showing {filteredEmployees.length} of {employees.length} {countLabel}</span>
+          <span>
+            {isLoading
+              ? "Loading employees from backend API..."
+              : `Showing ${filteredEmployees.length} of ${employees.length} ${countLabel}`}
+          </span>
           {(search || departmentFilter !== "All Departments" || statusFilter !== "All Statuses") && (
             <button type="button" onClick={() => { setSearch(""); setDepartmentFilter("All Departments"); setStatusFilter("All Statuses"); }}>
               Clear filters
@@ -363,10 +314,23 @@ function EmployeesPage() {
               </tr>
             </thead>
             <tbody>
-              {filteredEmployees.map((employee) => (
-                <tr key={employee.id}>
+              {!isLoading && filteredEmployees.map((employee) => (
+                <tr key={employee.employeeId}>
                   <td><span className="employee-id">{employee.id}</span></td>
-                  <td><div className="employee-person"><span className="employee-avatar">{employee.name.split(" ").map((part) => part[0]).slice(0, 2).join("")}</span><strong>{employee.name}</strong></div></td>
+                  <td>
+                    <div className="employee-person">
+                      <span className="employee-avatar">
+                        {employee.name
+                          .trim()
+                          .split(/\s+/)
+                          .filter(Boolean)
+                          .map((part) => part[0]?.toUpperCase())
+                          .slice(0, 2)
+                          .join("") || "?"}
+                      </span>
+                      <strong>{employee.name}</strong>
+                    </div>
+                  </td>
                   <td>{employee.email}</td>
                   <td>{employee.department}</td>
                   <td>{employee.designation}</td>
@@ -388,10 +352,16 @@ function EmployeesPage() {
               ))}
             </tbody>
           </table>
-          {filteredEmployees.length === 0 && (
+          {isLoading && (
+            <div className="empty-employees">
+              <strong>Loading employees...</strong>
+              <span>Fetching records from Attendanceapi.</span>
+            </div>
+          )}
+          {!isLoading && filteredEmployees.length === 0 && (
             <div className="empty-employees">
               <strong>No employees found</strong>
-              <span>Try changing the search or filters.</span>
+              <span>{loadError ? "Unable to load employees from the backend API." : "Try changing the search or filters, or add a new employee."}</span>
             </div>
           )}
         </div>
@@ -407,15 +377,21 @@ function EmployeesPage() {
                 <p>{editingEmployee ? "UPDATE PROFILE" : "NEW PROFILE"}</p>
                 <h2 id="employee-modal-title">{editingEmployee ? "Edit Employee" : "Add Employee"}</h2>
               </div>
-              <button type="button" className="modal-close" aria-label="Close employee form" onClick={closeModal}>×</button>
+              <button type="button" className="modal-close" aria-label="Close employee form" onClick={closeModal} disabled={isSaving}>×</button>
             </div>
             <form onSubmit={handleEmployeeSubmit} noValidate>
-              <div className="employee-form-grid">
-                <div className="employee-form-field">
-                  <label htmlFor="employee-id">Employee ID</label>
-                  <input id="employee-id" value={form.id} onChange={(event) => updateForm("id", event.target.value)} placeholder="e.g. EMP-007" aria-invalid={Boolean(formErrors.id)} />
-                  {formErrors.id && <span className="employee-field-error">{formErrors.id}</span>}
+              {submitError && (
+                <div className="employee-modal-error" role="alert">
+                  {submitError}
                 </div>
+              )}
+              <div className="employee-form-grid">
+                {editingEmployee && (
+                  <div className="employee-form-field employee-form-full">
+                    <label htmlFor="employee-id">Employee ID</label>
+                    <input id="employee-id" value={`${editingEmployee.id} (ID #${editingEmployee.employeeId})`} disabled readOnly />
+                  </div>
+                )}
                 <div className="employee-form-field">
                   <label htmlFor="employee-name">Full name</label>
                   <input id="employee-name" value={form.name} onChange={(event) => updateForm("name", event.target.value)} placeholder="Enter full name" aria-invalid={Boolean(formErrors.name)} />
@@ -425,11 +401,6 @@ function EmployeesPage() {
                   <label htmlFor="employee-email">Email address</label>
                   <input id="employee-email" type="email" value={form.email} onChange={(event) => updateForm("email", event.target.value)} placeholder="name@attendly.com" aria-invalid={Boolean(formErrors.email)} />
                   {formErrors.email && <span className="employee-field-error">{formErrors.email}</span>}
-                </div>
-                <div className="employee-form-field">
-                  <label htmlFor="employee-phone">Phone</label>
-                  <input id="employee-phone" type="tel" autoComplete="tel" value={form.phone} onChange={(event) => updateForm("phone", event.target.value)} placeholder="+1 (555) 010-0107" aria-invalid={Boolean(formErrors.phone)} />
-                  {formErrors.phone && <span className="employee-field-error">{formErrors.phone}</span>}
                 </div>
                 <div className="employee-form-field">
                   <label htmlFor="employee-department">Department</label>
@@ -446,18 +417,19 @@ function EmployeesPage() {
                   <input id="employee-joining-date" type="date" value={form.joiningDate} onChange={(event) => updateForm("joiningDate", event.target.value)} aria-invalid={Boolean(formErrors.joiningDate)} />
                   {formErrors.joiningDate && <span className="employee-field-error">{formErrors.joiningDate}</span>}
                 </div>
-                <div className="employee-form-field employee-form-full">
+                <div className="employee-form-field">
                   <label htmlFor="employee-status">Status</label>
                   <select id="employee-status" value={form.status} onChange={(event) => updateForm("status", event.target.value)}>
                     <option>Active</option>
-                    <option>On Leave</option>
                     <option>Inactive</option>
                   </select>
                 </div>
               </div>
               <div className="modal-actions">
-                <button type="button" className="modal-cancel" onClick={closeModal}>Cancel</button>
-                <button type="submit" className="modal-submit">{editingEmployee ? "Save Changes" : "Add Employee"}</button>
+                <button type="button" className="modal-cancel" onClick={closeModal} disabled={isSaving}>Cancel</button>
+                <button type="submit" className="modal-submit" disabled={isSaving}>
+                  {isSaving ? "Saving..." : editingEmployee ? "Save Changes" : "Add Employee"}
+                </button>
               </div>
             </form>
           </section>
@@ -478,7 +450,15 @@ function EmployeesPage() {
             </div>
             <div className="employee-details-content">
               <div className="details-person">
-                <span className="employee-avatar">{viewingEmployee.name.split(" ").map((part) => part[0]).slice(0, 2).join("")}</span>
+                <span className="employee-avatar">
+                  {viewingEmployee.name
+                    .trim()
+                    .split(/\s+/)
+                    .filter(Boolean)
+                    .map((part) => part[0]?.toUpperCase())
+                    .slice(0, 2)
+                    .join("") || "?"}
+                </span>
                 <div>
                   <h3>{viewingEmployee.name}</h3>
                   <span>{viewingEmployee.designation}</span>
@@ -486,12 +466,12 @@ function EmployeesPage() {
                 <span className={`status-badge ${viewingEmployee.status.toLowerCase().replace(" ", "-")}`}>{viewingEmployee.status}</span>
               </div>
               <dl className="employee-details-grid">
-                <div><dt>Employee ID</dt><dd>{viewingEmployee.id}</dd></div>
+                <div><dt>Employee ID</dt><dd>{viewingEmployee.id} (ID #{viewingEmployee.employeeId})</dd></div>
                 <div><dt>Email</dt><dd>{viewingEmployee.email}</dd></div>
-                <div><dt>Phone</dt><dd>{viewingEmployee.phone || "Not provided"}</dd></div>
                 <div><dt>Department</dt><dd>{viewingEmployee.department}</dd></div>
                 <div><dt>Designation</dt><dd>{viewingEmployee.designation}</dd></div>
                 <div><dt>Joining date</dt><dd>{viewingEmployee.joiningDate ? new Date(`${viewingEmployee.joiningDate}T00:00:00`).toLocaleDateString() : "Not provided"}</dd></div>
+                <div><dt>Status</dt><dd>{viewingEmployee.status}</dd></div>
               </dl>
               <div className="modal-actions">
                 <button type="button" className="modal-cancel" onClick={closeEmployeeDetails}>Close</button>
@@ -512,15 +492,22 @@ function EmployeesPage() {
                 <p>CONFIRM ACTION</p>
                 <h2 id="delete-employee-title">Delete employee?</h2>
               </div>
-              <button type="button" className="modal-close" aria-label="Cancel delete" onClick={closeDeleteDialog}>×</button>
+              <button type="button" className="modal-close" aria-label="Cancel delete" onClick={closeDeleteDialog} disabled={isDeleting}>×</button>
             </div>
             <div className="delete-confirm-content">
+              {deleteError && (
+                <div className="employee-modal-error" role="alert">
+                  {deleteError}
+                </div>
+              )}
               <p id="delete-employee-description">
                 This will remove <strong>{pendingDeleteEmployee.name}</strong> ({pendingDeleteEmployee.id}) from the employee directory. This action cannot be undone.
               </p>
               <div className="modal-actions">
-                <button type="button" className="modal-cancel" onClick={closeDeleteDialog}>Cancel</button>
-                <button type="button" className="delete-confirm-button" onClick={confirmDelete}>Delete Employee</button>
+                <button type="button" className="modal-cancel" onClick={closeDeleteDialog} disabled={isDeleting}>Cancel</button>
+                <button type="button" className="delete-confirm-button" onClick={confirmDelete} disabled={isDeleting}>
+                  {isDeleting ? "Deleting..." : "Delete Employee"}
+                </button>
               </div>
             </div>
           </section>
@@ -533,6 +520,33 @@ function EmployeesPage() {
 function Dashboard({ role, onLogout, onNavigate, currentPath }) {
   const isAdmin = role === "admin";
   const isEmployeesPage = currentPath === "/admin/employees";
+  const [employees, setEmployees] = useState([]);
+  const [isEmployeesLoading, setIsEmployeesLoading] = useState(isAdmin);
+  const [employeesError, setEmployeesError] = useState("");
+
+  const loadEmployees = useCallback(async () => {
+    if (!isAdmin) return;
+    setIsEmployeesLoading(true);
+    setEmployeesError("");
+    try {
+      const data = await getEmployees();
+      setEmployees(data);
+    } catch (error) {
+      setEmployeesError(error.message || "Unable to load employees from the backend API.");
+    } finally {
+      setIsEmployeesLoading(false);
+    }
+  }, [isAdmin]);
+
+  useEffect(() => {
+    loadEmployees();
+  }, [loadEmployees]);
+
+  const activeCount = employees.filter((employee) => employee.isActive).length;
+  const inactiveCount = employees.length - activeCount;
+  const departmentCount = new Set(
+    employees.map((employee) => employee.department).filter(Boolean),
+  ).size;
 
   return (
     <main className="dashboard-page">
@@ -609,7 +623,13 @@ function Dashboard({ role, onLogout, onNavigate, currentPath }) {
 
         <section className="dashboard-content">
           {isAdmin && isEmployeesPage ? (
-            <EmployeesPage />
+            <EmployeesPage
+              employees={employees}
+              isLoading={isEmployeesLoading}
+              loadError={employeesError}
+              onReload={loadEmployees}
+              onEmployeesChange={setEmployees}
+            />
           ) : (
           <>
           <div className="dashboard-title">
@@ -617,16 +637,57 @@ function Dashboard({ role, onLogout, onNavigate, currentPath }) {
               <p>{isAdmin ? "ADMIN DASHBOARD" : "EMPLOYEE DASHBOARD"}</p>
               <h1>{isAdmin ? "Good morning, Admin" : "Good morning"}</h1>
             </div>
-            <span className="demo-badge">Demo workspace</span>
+            <span className="demo-badge">
+              {isAdmin
+                ? isEmployeesLoading
+                  ? "Connecting to API..."
+                  : employeesError
+                    ? "API offline"
+                    : "Live API connected"
+                : "Demo workspace"}
+            </span>
           </div>
+
+          {isAdmin && employeesError && (
+            <div className="employee-error-banner" role="alert">
+              <span>{employeesError}</span>
+              <button type="button" onClick={loadEmployees} disabled={isEmployeesLoading}>Retry</button>
+            </div>
+          )}
 
           <div className="metric-grid">
             {isAdmin ? (
               <>
-                <article className="metric-card"><p>Total employees</p><strong>128</strong><span className="metric-note positive">+4 this month</span></article>
-                <article className="metric-card"><p>Present today</p><strong>112</strong><span className="metric-note">87.5% attendance</span></article>
-                <article className="metric-card"><p>On leave</p><strong>8</strong><span className="metric-note">6 approved</span></article>
-                <article className="metric-card"><p>Late arrivals</p><strong>5</strong><span className="metric-note warning">Needs review</span></article>
+                <article className="metric-card">
+                  <p>Total employees</p>
+                  <strong>{isEmployeesLoading ? "—" : employees.length}</strong>
+                  <span className="metric-note positive">
+                    {isEmployeesLoading ? "Loading from API" : "Synced with database"}
+                  </span>
+                </article>
+                <article className="metric-card">
+                  <p>Active employees</p>
+                  <strong>{isEmployeesLoading ? "—" : activeCount}</strong>
+                  <span className="metric-note positive">
+                    {isEmployeesLoading || employees.length === 0
+                      ? "From directory"
+                      : `${Math.round((activeCount / employees.length) * 100)}% active`}
+                  </span>
+                </article>
+                <article className="metric-card">
+                  <p>Inactive</p>
+                  <strong>{isEmployeesLoading ? "—" : inactiveCount}</strong>
+                  <span className={inactiveCount > 0 ? "metric-note warning" : "metric-note"}>
+                    {isEmployeesLoading ? "Loading" : "In directory"}
+                  </span>
+                </article>
+                <article className="metric-card">
+                  <p>Departments</p>
+                  <strong>{isEmployeesLoading ? "—" : departmentCount}</strong>
+                  <span className="metric-note">
+                    {isEmployeesLoading ? "Loading" : "Unique departments"}
+                  </span>
+                </article>
               </>
             ) : (
               <>
