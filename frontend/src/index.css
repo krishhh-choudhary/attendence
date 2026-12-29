@@ -1,7 +1,7 @@
 :root {
-  font-family: "Plus Jakarta Sans", system-ui, sans-serif;
-  color: #1e293b;
-  background: #ffffff;
+  font-family: "Plus Jakarta Sans", system-ui, -apple-system, sans-serif;
+  color: #0f172a;
+  background: #f8fafc;
   font-synthesis: none;
   text-rendering: optimizeLegibility;
   -webkit-font-smoothing: antialiased;

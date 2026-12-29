@@ -34,6 +34,7 @@ export function mapEmployeeFromApi(dto) {
     joiningDate: toDateInputValue(dto.joiningDate),
     isActive,
     status: isActive ? "Active" : "Inactive",
+    hasLogin: Boolean(dto.hasLogin),
   };
 }
 
@@ -49,6 +50,10 @@ export function mapEmployeeToApi(form, employeeId) {
 
   if (employeeId !== undefined && employeeId !== null) {
     payload.employeeId = Number(employeeId);
+  }
+
+  if (form.password) {
+    payload.password = form.password;
   }
 
   return payload;
@@ -76,7 +81,9 @@ async function request(url, options = {}) {
     if (contentType.includes("application/json")) {
       try {
         const errorBody = await response.json();
-        if (errorBody?.errors && typeof errorBody.errors === "object") {
+        if (errorBody?.message) {
+          message = errorBody.message;
+        } else if (errorBody?.errors && typeof errorBody.errors === "object") {
           const messages = Object.values(errorBody.errors).flat().filter(Boolean);
           if (messages.length > 0) message = messages.join(" ");
         } else if (errorBody?.title) {
@@ -89,7 +96,12 @@ async function request(url, options = {}) {
       }
     } else {
       const text = await response.text().catch(() => "");
-      if (text) message = text;
+      if (text) {
+        message = text;
+      } else if (response.status >= 500) {
+        message =
+          "Could not reach the backend API. Make sure Attendanceapi is running on http://localhost:5270.";
+      }
     }
     throw new Error(message);
   }

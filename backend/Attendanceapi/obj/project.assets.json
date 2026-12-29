@@ -5175,7 +5175,8 @@
       "Microsoft.EntityFrameworkCore.Design >= 9.0.0",
       "Microsoft.EntityFrameworkCore.SqlServer >= 9.0.0",
       "Microsoft.EntityFrameworkCore.Tools >= 9.0.0",
-      "Swashbuckle.AspNetCore >= 9.0.6"
+      "Swashbuckle.AspNetCore >= 9.0.6",
+      "System.IdentityModel.Tokens.Jwt >= 6.35.0"
     ]
   },
   "packageFolders": {
@@ -5185,11 +5186,11 @@
   "project": {
     "version": "1.0.0",
     "restore": {
-      "projectUniqueName": "C:\\Users\\Lenovo\\Documents\\EmployeeAttendanceSystem\\backend\\Attendanceapi\\Attendanceapi.csproj",
+      "projectUniqueName": "c:\\Users\\Lenovo\\Documents\\EmployeeAttendanceSystem\\backend\\Attendanceapi\\Attendanceapi.csproj",
       "projectName": "Attendanceapi",
-      "projectPath": "C:\\Users\\Lenovo\\Documents\\EmployeeAttendanceSystem\\backend\\Attendanceapi\\Attendanceapi.csproj",
+      "projectPath": "c:\\Users\\Lenovo\\Documents\\EmployeeAttendanceSystem\\backend\\Attendanceapi\\Attendanceapi.csproj",
       "packagesPath": "C:\\Users\\Lenovo\\.nuget\\packages\\",
-      "outputPath": "C:\\Users\\Lenovo\\Documents\\EmployeeAttendanceSystem\\backend\\Attendanceapi\\obj\\",
+      "outputPath": "c:\\Users\\Lenovo\\Documents\\EmployeeAttendanceSystem\\backend\\Attendanceapi\\obj\\",
       "projectStyle": "PackageReference",
       "fallbackFolders": [
         "C:\\Program Files (x86)\\Microsoft Visual Studio\\Shared\\NuGetPackages"
@@ -5203,9 +5204,8 @@
         "net9.0"
       ],
       "sources": {
-        "C:\\Program Files (x86)\\Microsoft SDKs\\NuGetPackages\\": {},
         "C:\\Program Files\\dotnet\\library-packs": {},
-        "https://api.nuget.org/v3/index.json": {}
+        "C:\\Users\\Lenovo\\.nuget\\packages": {}
       },
       "frameworks": {
         "net9.0": {
@@ -5258,6 +5258,10 @@
           "Swashbuckle.AspNetCore": {
             "target": "Package",
             "version": "[9.0.6, )"
+          },
+          "System.IdentityModel.Tokens.Jwt": {
+            "target": "Package",
+            "version": "[6.35.0, )"
           }
         },
         "imports": [

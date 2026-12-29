@@ -160,7 +160,6 @@ C:\Users\Lenovo\Documents\EmployeeAttendanceSystem\backend\Attendanceapi\obj\Deb
 C:\Users\Lenovo\Documents\EmployeeAttendanceSystem\backend\Attendanceapi\obj\Debug\net9.0\staticwebassets.development.json
 C:\Users\Lenovo\Documents\EmployeeAttendanceSystem\backend\Attendanceapi\obj\Debug\net9.0\staticwebassets.build.endpoints.json
 C:\Users\Lenovo\Documents\EmployeeAttendanceSystem\backend\Attendanceapi\obj\Debug\net9.0\swae.build.ex.cache
-C:\Users\Lenovo\Documents\EmployeeAttendanceSystem\backend\Attendanceapi\obj\Debug\net9.0\staticwebassets.upToDateCheck.txt
 C:\Users\Lenovo\Documents\EmployeeAttendanceSystem\backend\Attendanceapi\obj\Debug\net9.0\Attendan.9ED4D4B9.Up2Date
 C:\Users\Lenovo\Documents\EmployeeAttendanceSystem\backend\Attendanceapi\obj\Debug\net9.0\Attendanceapi.dll
 C:\Users\Lenovo\Documents\EmployeeAttendanceSystem\backend\Attendanceapi\obj\Debug\net9.0\refint\Attendanceapi.dll
@@ -170,3 +169,13 @@ C:\Users\Lenovo\Documents\EmployeeAttendanceSystem\backend\Attendanceapi\obj\Deb
 C:\Users\Lenovo\Documents\EmployeeAttendanceSystem\backend\Attendanceapi\bin\Debug\net9.0\Swashbuckle.AspNetCore.Swagger.dll
 C:\Users\Lenovo\Documents\EmployeeAttendanceSystem\backend\Attendanceapi\bin\Debug\net9.0\Swashbuckle.AspNetCore.SwaggerGen.dll
 C:\Users\Lenovo\Documents\EmployeeAttendanceSystem\backend\Attendanceapi\bin\Debug\net9.0\Swashbuckle.AspNetCore.SwaggerUI.dll
+C:\Users\Lenovo\.gemini\antigravity\brain\fb1771f6-b347-469c-b059-03fd96225200\scratch\backend-check\appsettings.Development.json
+C:\Users\Lenovo\.gemini\antigravity\brain\fb1771f6-b347-469c-b059-03fd96225200\scratch\backend-check\appsettings.json
+C:\Users\Lenovo\.gemini\antigravity\brain\fb1771f6-b347-469c-b059-03fd96225200\scratch\backend-check\Attendanceapi.staticwebassets.runtime.json
+C:\Users\Lenovo\.gemini\antigravity\brain\fb1771f6-b347-469c-b059-03fd96225200\scratch\backend-check\Attendanceapi.staticwebassets.endpoints.json
+C:\Users\Lenovo\.gemini\antigravity\brain\fb1771f6-b347-469c-b059-03fd96225200\scratch\backend-check\Attendanceapi.exe
+C:\Users\Lenovo\.gemini\antigravity\brain\fb1771f6-b347-469c-b059-03fd96225200\scratch\backend-check\Attendanceapi.deps.json
+C:\Users\Lenovo\.gemini\antigravity\brain\fb1771f6-b347-469c-b059-03fd96225200\scratch\backend-check\Attendanceapi.runtimeconfig.json
+C:\Users\Lenovo\.gemini\antigravity\brain\fb1771f6-b347-469c-b059-03fd96225200\scratch\backend-check\Attendanceapi.runtimeconfig.dev.json
+C:\Users\Lenovo\.gemini\antigravity\brain\fb1771f6-b347-469c-b059-03fd96225200\scratch\backend-check\Attendanceapi.dll
+C:\Users\Lenovo\.gemini\antigravity\brain\fb1771f6-b347-469c-b059-03fd96225200\scratch\backend-check\Attendanceapi.pdb
