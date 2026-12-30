@@ -1,6 +1,9 @@
 import { useEffect, useState } from "react";
+import { AnimatePresence, motion } from "framer-motion";
 import { createEmployee, deleteEmployee, toDateInputValue, updateEmployee } from "../api/employeeApi";
 import { getAvatarTone, getInitials } from "../utils/avatar";
+import AnimatedNumber from "./AnimatedNumber";
+import GlassSelect from "./GlassSelect";
 
 function getTodayDateString() {
   return toDateInputValue(new Date());
@@ -24,10 +27,12 @@ export default function EmployeesPage({
   loadError,
   onReload,
   onEmployeesChange,
+  initialDepartmentFilter = "All Departments",
 }) {
   const [search, setSearch] = useState("");
-  const [departmentFilter, setDepartmentFilter] = useState("All Departments");
+  const [departmentFilter, setDepartmentFilter] = useState(initialDepartmentFilter || "All Departments");
   const [statusFilter, setStatusFilter] = useState("All Statuses");
+  const [sortBy, setSortBy] = useState("newest");
   const [viewMode, setViewMode] = useState("table");
   const [isModalOpen, setIsModalOpen] = useState(false);
   const [editingEmployee, setEditingEmployee] = useState(null);
@@ -66,22 +71,40 @@ export default function EmployeesPage({
   const activeCount = employees.filter((employee) => employee.isActive).length;
   const loginCount = employees.filter((employee) => employee.hasLogin).length;
 
-  const filteredEmployees = employees.filter((employee) => {
-    const query = search.trim().toLowerCase();
-    const matchesSearch =
-      !query ||
-      employee.name.toLowerCase().includes(query) ||
-      employee.email.toLowerCase().includes(query) ||
-      employee.department.toLowerCase().includes(query) ||
-      employee.designation.toLowerCase().includes(query) ||
-      employee.id.toLowerCase().includes(query) ||
-      String(employee.employeeId).includes(query);
-    const matchesDepartment =
-      departmentFilter === "All Departments" || employee.department === departmentFilter;
-    const matchesStatus =
-      statusFilter === "All Statuses" || employee.status === statusFilter;
-    return matchesSearch && matchesDepartment && matchesStatus;
-  });
+  const filteredEmployees = employees
+    .filter((employee) => {
+      const query = search.trim().toLowerCase();
+      const matchesSearch =
+        !query ||
+        employee.name.toLowerCase().includes(query) ||
+        employee.email.toLowerCase().includes(query) ||
+        employee.department.toLowerCase().includes(query) ||
+        employee.designation.toLowerCase().includes(query) ||
+        employee.id.toLowerCase().includes(query) ||
+        String(employee.employeeId).includes(query);
+      const matchesDepartment =
+        departmentFilter === "All Departments" || employee.department === departmentFilter;
+      const matchesStatus =
+        statusFilter === "All Statuses" || employee.status === statusFilter;
+      return matchesSearch && matchesDepartment && matchesStatus;
+    })
+    .sort((a, b) => {
+      if (sortBy === "name-asc") return a.name.localeCompare(b.name);
+      if (sortBy === "department") return a.department.localeCompare(b.department);
+      if (sortBy === "id-asc") return a.employeeId - b.employeeId;
+      return b.employeeId - a.employeeId;
+    });
+
+  const formatJoinDate = (value) => {
+    if (!value) return "—";
+    const date = new Date(`${value}T00:00:00`);
+    if (Number.isNaN(date.getTime())) return "—";
+    return date.toLocaleDateString(undefined, {
+      month: "short",
+      day: "numeric",
+      year: "numeric",
+    });
+  };
 
   const openEditEmployee = (employee) => {
     setEditingEmployee(employee);
@@ -256,7 +279,7 @@ export default function EmployeesPage({
   };
 
   return (
-    <section className="employee-page">
+    <section className="employee-page view-enter">
       <div className="employee-title-row">
         <div>
           <p className="dashboard-kicker">EMPLOYEE DIRECTORY</p>
@@ -297,19 +320,19 @@ export default function EmployeesPage({
       <div className="directory-strip" aria-label="Directory summary">
         <div className="strip-stat">
           <span>Directory</span>
-          <strong>{isLoading ? "—" : employees.length}</strong>
+          <strong>{isLoading ? "—" : <AnimatedNumber value={employees.length} />}</strong>
         </div>
         <div className="strip-stat">
           <span>Active</span>
-          <strong className="text-emerald">{isLoading ? "—" : activeCount}</strong>
+          <strong className="text-emerald">{isLoading ? "—" : <AnimatedNumber value={activeCount} />}</strong>
         </div>
         <div className="strip-stat">
           <span>Portal login enabled</span>
-          <strong className="text-blue">{isLoading ? "—" : loginCount}</strong>
+          <strong className="text-blue">{isLoading ? "—" : <AnimatedNumber value={loginCount} />}</strong>
         </div>
         <div className="strip-stat">
           <span>Departments</span>
-          <strong>{isLoading ? "—" : departments.length}</strong>
+          <strong>{isLoading ? "—" : <AnimatedNumber value={departments.length} />}</strong>
         </div>
       </div>
 
@@ -366,14 +389,23 @@ export default function EmployeesPage({
               </button>
             ))}
           </div>
-          <select
+          <GlassSelect
+            ariaLabel="Filter by department"
             value={departmentFilter}
-            onChange={(event) => setDepartmentFilter(event.target.value)}
-            aria-label="Filter by department"
-          >
-            <option>All Departments</option>
-            {departments.map((department) => <option key={department}>{department}</option>)}
-          </select>
+            onChange={setDepartmentFilter}
+            options={["All Departments", ...departments]}
+          />
+          <GlassSelect
+            ariaLabel="Sort employees"
+            value={sortBy}
+            onChange={setSortBy}
+            options={[
+              { value: "newest", label: "Newest first" },
+              { value: "id-asc", label: "ID (Lowest)" },
+              { value: "name-asc", label: "Name (A–Z)" },
+              { value: "department", label: "Department" },
+            ]}
+          />
           <div className="view-toggle" role="group" aria-label="Directory layout">
             <button
               type="button"
@@ -426,6 +458,7 @@ export default function EmployeesPage({
                 <th>Employee</th>
                 <th>Email</th>
                 <th>Department</th>
+                <th>Joined</th>
                 <th>Portal Access</th>
                 <th>Status</th>
                 <th><span className="sr-only">Actions</span></th>
@@ -446,6 +479,7 @@ export default function EmployeesPage({
                   </td>
                   <td><span className="skeleton-pill w-lg" /></td>
                   <td><span className="skeleton-pill w-sm" /></td>
+                  <td><span className="skeleton-pill w-xs" /></td>
                   <td><span className="skeleton-pill w-sm" /></td>
                   <td><span className="skeleton-pill w-xs" /></td>
                   <td><span className="skeleton-pill w-sm" /></td>
@@ -472,6 +506,7 @@ export default function EmployeesPage({
                       {employee.department || "General"}
                     </span>
                   </td>
+                  <td className="employee-email-cell">{formatJoinDate(employee.joiningDate)}</td>
                   <td>
                     <span className={employee.hasLogin ? "access-pill enabled" : "access-pill unset"}>
                       {employee.hasLogin ? "Login enabled" : "Not set"}
@@ -521,6 +556,7 @@ export default function EmployeesPage({
           ))}
           {!isLoading && filteredEmployees.map((employee) => (
             <article key={employee.employeeId} className="employee-profile-card">
+              <div className={`profile-card-cover ${getAvatarTone(employee.name)}`} aria-hidden="true" />
               <div className="profile-card-top">
                 <span className="employee-id">{employee.id}</span>
                 <span className={`status-badge ${employee.status.toLowerCase().replace(" ", "-")}`}>
@@ -540,6 +576,7 @@ export default function EmployeesPage({
               <div className="profile-card-meta">
                 <div><span>Department</span><strong>{employee.department || "General"}</strong></div>
                 <div><span>Email</span><strong>{employee.email}</strong></div>
+                <div><span>Joined</span><strong>{formatJoinDate(employee.joiningDate)}</strong></div>
               </div>
               <div className="profile-card-footer">
                 <span className={employee.hasLogin ? "access-pill enabled" : "access-pill unset"}>
@@ -599,15 +636,29 @@ export default function EmployeesPage({
         </div>
       </div>
 
-      {isModalOpen && (
-        <div
-          className="modal-backdrop"
-          role="presentation"
-          onMouseDown={(event) => {
-            if (event.target === event.currentTarget) closeModal();
-          }}
-        >
-          <section className="employee-modal" role="dialog" aria-modal="true" aria-labelledby="employee-modal-title">
+      <AnimatePresence>
+        {isModalOpen && (
+          <motion.div
+            className="modal-backdrop"
+            role="presentation"
+            initial={{ opacity: 0 }}
+            animate={{ opacity: 1 }}
+            exit={{ opacity: 0 }}
+            transition={{ duration: 0.18 }}
+            onMouseDown={(event) => {
+              if (event.target === event.currentTarget) closeModal();
+            }}
+          >
+            <motion.section
+              className="employee-modal"
+              role="dialog"
+              aria-modal="true"
+              aria-labelledby="employee-modal-title"
+              initial={{ opacity: 0, y: 14, scale: 0.97 }}
+              animate={{ opacity: 1, y: 0, scale: 1 }}
+              exit={{ opacity: 0, y: 10, scale: 0.97 }}
+              transition={{ duration: 0.22, ease: [0.22, 1, 0.36, 1] }}
+            >
             <div className="modal-header">
               <div>
                 <p>{editingEmployee ? "UPDATE PROFILE" : "NEW TEAM MEMBER"}</p>
@@ -635,7 +686,7 @@ export default function EmployeesPage({
                 </div>
                 <div className="employee-form-field">
                   <label htmlFor="employee-email">Email address</label>
-                  <input id="employee-email" type="email" value={form.email} onChange={(event) => updateForm("email", event.target.value)} placeholder="name@attendly.com" aria-invalid={Boolean(formErrors.email)} />
+                  <input id="employee-email" type="email" value={form.email} onChange={(event) => updateForm("email", event.target.value)} placeholder="name@sarthel.com" aria-invalid={Boolean(formErrors.email)} />
                   {formErrors.email && <span className="employee-field-error">{formErrors.email}</span>}
                 </div>
                 <div className="employee-form-field">
@@ -710,19 +761,34 @@ export default function EmployeesPage({
                 </button>
               </div>
             </form>
-          </section>
-        </div>
-      )}
+            </motion.section>
+          </motion.div>
+        )}
+      </AnimatePresence>
 
-      {viewingEmployee && (
-        <div
-          className="modal-backdrop"
-          role="presentation"
-          onMouseDown={(event) => {
-            if (event.target === event.currentTarget) closeEmployeeDetails();
-          }}
-        >
-          <section className="employee-modal employee-details-modal" role="dialog" aria-modal="true" aria-labelledby="employee-details-title">
+      <AnimatePresence>
+        {viewingEmployee && (
+          <motion.div
+            className="modal-backdrop"
+            role="presentation"
+            initial={{ opacity: 0 }}
+            animate={{ opacity: 1 }}
+            exit={{ opacity: 0 }}
+            transition={{ duration: 0.18 }}
+            onMouseDown={(event) => {
+              if (event.target === event.currentTarget) closeEmployeeDetails();
+            }}
+          >
+            <motion.section
+              className="employee-modal employee-details-modal"
+              role="dialog"
+              aria-modal="true"
+              aria-labelledby="employee-details-title"
+              initial={{ opacity: 0, y: 14, scale: 0.97 }}
+              animate={{ opacity: 1, y: 0, scale: 1 }}
+              exit={{ opacity: 0, y: 10, scale: 0.97 }}
+              transition={{ duration: 0.22, ease: [0.22, 1, 0.36, 1] }}
+            >
             <div className="modal-header">
               <div>
                 <p>EMPLOYEE PROFILE</p>
@@ -731,6 +797,7 @@ export default function EmployeesPage({
               <button type="button" className="modal-close" aria-label="Close employee details" onClick={closeEmployeeDetails}>×</button>
             </div>
             <div className="employee-details-content">
+              <div className={`details-cover-banner ${getAvatarTone(viewingEmployee.name)}`} aria-hidden="true" />
               <div className="details-person">
                 <span className={`employee-avatar ${getAvatarTone(viewingEmployee.name)}`}>
                   {getInitials(viewingEmployee.name)}
@@ -750,26 +817,42 @@ export default function EmployeesPage({
                 <div><dt>Department</dt><dd>{viewingEmployee.department}</dd></div>
                 <div><dt>Designation</dt><dd>{viewingEmployee.designation}</dd></div>
                 <div><dt>Joining date</dt><dd>{viewingEmployee.joiningDate ? new Date(`${viewingEmployee.joiningDate}T00:00:00`).toLocaleDateString() : "Not provided"}</dd></div>
-                <div><dt>Portal login</dt><dd>{viewingEmployee.hasLogin ? "Enabled (Email or ID + Password)" : "Not set"}</dd></div>
+                <div><dt>Portal login</dt><dd>{viewingEmployee.hasLogin ? `Enabled (${viewingEmployee.id} or ${viewingEmployee.email})` : "Not set"}</dd></div>
               </dl>
               <div className="modal-actions">
                 <button type="button" className="modal-cancel" onClick={closeEmployeeDetails}>Close</button>
                 <button type="button" className="modal-submit" onClick={startEditingFromDetails}>Edit Employee</button>
               </div>
             </div>
-          </section>
-        </div>
-      )}
+            </motion.section>
+          </motion.div>
+        )}
+      </AnimatePresence>
 
-      {pendingDeleteEmployee && (
-        <div
-          className="modal-backdrop"
-          role="presentation"
-          onMouseDown={(event) => {
-            if (event.target === event.currentTarget) closeDeleteDialog();
-          }}
-        >
-          <section className="employee-modal delete-confirm-modal" role="alertdialog" aria-modal="true" aria-labelledby="delete-employee-title" aria-describedby="delete-employee-description">
+      <AnimatePresence>
+        {pendingDeleteEmployee && (
+          <motion.div
+            className="modal-backdrop"
+            role="presentation"
+            initial={{ opacity: 0 }}
+            animate={{ opacity: 1 }}
+            exit={{ opacity: 0 }}
+            transition={{ duration: 0.18 }}
+            onMouseDown={(event) => {
+              if (event.target === event.currentTarget) closeDeleteDialog();
+            }}
+          >
+            <motion.section
+              className="employee-modal delete-confirm-modal"
+              role="alertdialog"
+              aria-modal="true"
+              aria-labelledby="delete-employee-title"
+              aria-describedby="delete-employee-description"
+              initial={{ opacity: 0, y: 14, scale: 0.97 }}
+              animate={{ opacity: 1, y: 0, scale: 1 }}
+              exit={{ opacity: 0, y: 10, scale: 0.97 }}
+              transition={{ duration: 0.22, ease: [0.22, 1, 0.36, 1] }}
+            >
             <div className="modal-header">
               <div>
                 <p className="danger-kicker">CONFIRM REMOVAL</p>
@@ -793,9 +876,10 @@ export default function EmployeesPage({
                 </button>
               </div>
             </div>
-          </section>
-        </div>
-      )}
+            </motion.section>
+          </motion.div>
+        )}
+      </AnimatePresence>
     </section>
   );
 }

@@ -15,7 +15,7 @@ using System.Reflection;
 [assembly: System.Reflection.AssemblyCompanyAttribute("Attendanceapi")]
 [assembly: System.Reflection.AssemblyConfigurationAttribute("Debug")]
 [assembly: System.Reflection.AssemblyFileVersionAttribute("1.0.0.0")]
-[assembly: System.Reflection.AssemblyInformationalVersionAttribute("1.0.0+b927f5f34b707a38d02f7630f95fd2a90deb35b6")]
+[assembly: System.Reflection.AssemblyInformationalVersionAttribute("1.0.0+e5cf1e314db45479318eff8c48a86c26c7e545e4")]
 [assembly: System.Reflection.AssemblyProductAttribute("Attendanceapi")]
 [assembly: System.Reflection.AssemblyTitleAttribute("Attendanceapi")]
 [assembly: System.Reflection.AssemblyVersionAttribute("1.0.0.0")]

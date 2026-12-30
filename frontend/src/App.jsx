@@ -1,4 +1,5 @@
 import { useEffect, useState } from "react";
+import { MotionConfig } from "framer-motion";
 import { clearSession, loadSession } from "./api/authApi";
 import AuthPage from "./components/AuthPage";
 import Dashboard from "./components/Dashboard";
@@ -9,12 +10,16 @@ const ALLOWED_ADMIN_PATHS = new Set([
   "/admin/employees",
   "/admin/attendance",
   "/admin/schedule",
+  "/admin/departments",
+  "/admin/reports",
+  "/admin/settings",
 ]);
 
 const ALLOWED_EMPLOYEE_PATHS = new Set([
   "/employee/dashboard",
   "/employee/attendance",
   "/employee/schedule",
+  "/employee/reports",
 ]);
 
 function resolveInitialPath(role) {
@@ -82,19 +87,21 @@ function App() {
     navigate("/");
   };
 
-  if (authenticatedRole && isAuthorizedPath(currentPath, authenticatedRole)) {
-    return (
-      <Dashboard
-        role={authenticatedRole}
-        user={currentUser}
-        onLogout={handleLogout}
-        onNavigate={navigate}
-        currentPath={currentPath}
-      />
-    );
-  }
-
-  return <AuthPage onAuthenticated={handleAuthenticated} />;
+  return (
+    <MotionConfig reducedMotion="user">
+      {authenticatedRole && isAuthorizedPath(currentPath, authenticatedRole) ? (
+        <Dashboard
+          role={authenticatedRole}
+          user={currentUser}
+          onLogout={handleLogout}
+          onNavigate={navigate}
+          currentPath={currentPath}
+        />
+      ) : (
+        <AuthPage onAuthenticated={handleAuthenticated} />
+      )}
+    </MotionConfig>
+  );
 }
 
 export default App;

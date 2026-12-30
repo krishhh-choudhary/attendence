@@ -13,9 +13,11 @@ const apiProxy = {
 export default defineConfig({
   plugins: [react()],
   server: {
+    host: true,
     proxy: apiProxy,
   },
   preview: {
+    host: true,
     proxy: apiProxy,
   },
 })
